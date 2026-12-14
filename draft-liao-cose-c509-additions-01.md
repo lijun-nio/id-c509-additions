@@ -53,11 +53,11 @@ informative:
 
 This document defines additions to CBOR Encoded X.509 Certificates (C509).
 
-This document defines a new C509SubjectPublicKeyInfo type, CBOR representations of the X.509 SubjectDirectoryAttributes and No Revocation Available extensions, additional extended key usage identifiers, and a mechanism that allows organizations assigned a Private Enterprise Number (PEN) to define organization-specific integer identifiers without registering each identifier in the "C509 RDN Attributes", "C509 Attributes", "C509 Extensions", "C509 Certificate Policies", or "C509 Extended Key Usages" registries.
+This document defines a new C509SubjectPublicKeyInfo type, CBOR representations of the X.509 SubjectDirectoryAttributes and No Revocation Available extensions, additional extended key usage identifiers, and a mechanism that allows organizations assigned a Private Enterprise Number (PEN) to define organization-specific integer identifiers without registering each identifier in the "C509 RDN Attributes", "C509 Attributes", "C509 Extensions", "C509 Certificate Policies", "C509 Extended Key Usages", or "C509 General Names" registries.
 
 This document also defines textual encoding labels for C509 objects using the textual encoding conventions specified in RFC 7468.
 
-This document updates the C509 specification by renaming the certification request attribute type to a general attribute type and the "C509 CR Attributes" registry to "C509 Attributes".
+This document updates the C509 specification by renaming the certification request attribute type to a general attribute type and the "C509 CR Attributes" registry to "C509 Attributes", and by extending the value range of the "C509 General Names" registry to [-2^63, 2^63 - 1].
 
 --- middle
 
@@ -71,6 +71,8 @@ This document updates and extends the C509 specification in the following areas.
 
 - Updates {{I-D.ietf-cose-cbor-encoded-cert}}: the CDDL types CRAttributes and CRAttribute are renamed to Attributes and Attribute, so that they can be used outside certification requests (see {{updates}}).
 
+  It also extends the value range of the "C509 General Names" registry from [-32768, 32767] to [-2^63, 2^63 - 1], with Private Use and Future Use intervals as in the other C509 registries (see {{updates-generalname}}).
+
   [[RFC Editor: please add "Updates: RFC XXXX" to the header of this document, where XXXX is the RFC number assigned to {{I-D.ietf-cose-cbor-encoded-cert}}, and remove this note.]]
 
 - Defines a new structure C509SubjectPublicKeyInfo which corresponds to SubjectPublicKeyInfo in X.509 (see {{Section 4.1 of RFC5280}}). This permits a C509 public key to be represented independently of a complete C509 certificate.
@@ -81,7 +83,7 @@ This document updates and extends the C509 specification in the following areas.
 
 - Registers additional extended key usages in the "C509 Extended Key Usages" registry, for example id-kp-ipsecIKE for use with IKEv2 (see {{EKU}}).
 
-- Defines PEN-scoped identifiers. An organization that has been assigned a Private Enterprise Number (PEN) can assign integer values within its own namespace. Such identifiers can be used for RDN attribute types, attribute types, extension IDs, certificate policies, and extended key usages without requiring each identifier to be registered in a C509 IANA registry. Unlike values from the Private Use ranges of these registries, PEN-scoped identifiers are globally unique, so identifiers defined by different organizations do not collide.
+- Defines PEN-scoped identifiers. An organization that has been assigned a Private Enterprise Number (PEN) can assign integer values within its own namespace. Such identifiers can be used for RDN attribute types, attribute types, extension IDs, certificate policies, extended key usages, and general name types without requiring each identifier to be registered in a C509 IANA registry. Unlike values from the Private Use ranges of these registries, PEN-scoped identifiers are globally unique, so identifiers defined by different organizations do not collide.
 
 - Defines PEM labels for C509 objects using the textual encoding framework specified by {{RFC7468}}.
 
@@ -130,6 +132,14 @@ If 'attributeType' is encoded as a CBOR int, 'attributeValue' carries exactly on
 
 - In a C509 certificate or certification request that is re-encoded from X.509 (type 3), the attribute MUST be encoded with an unwrapped CBOR OID 'attributeType', followed by the DER-encoded 'values'.
 - In a natively signed C509 certificate or certification request (type 2), each value is encoded as a separate attribute with the same 'attributeType'. For example, {{RFC3739}} recommends that multiple countries of citizenship or residence be specified through separate, single-valued attributes.
+
+## General Name Type {#updates-generalname}
+
+{{I-D.ietf-cose-cbor-encoded-cert}} limits the values of the "C509 General Names" registry to the interval [-32768, 32767] and does not set aside any values for Private Use. Other C509 registries, such as the "C509 Attributes" and "C509 Certificate Policies" registries, use the interval [-2^63, 2^63 - 1] and reserve values for Private Use and Future Use.
+
+This document aligns the "C509 General Names" registry with these registries. The value of 'GeneralNameType' is an integer in the interval [-2^63, 2^63 - 1]. Values in the interval [32768, 65535] are reserved for Private Use, and values in the interval [65536, 2^63 - 1] are reserved for Future Use. As in the other registries, the intervals [2^31, 2^32 - 1] and [2^47, 2^48 - 1] are set aside for PEN-scoped identifiers (see {{pen-id}} and {{generalname}}).
+
+The CDDL of GeneralName already defines 'GeneralNameType' as a CBOR int and is not changed. Every value that is valid under {{I-D.ietf-cose-cbor-encoded-cert}} remains valid.
 
 # C509 Public Key {#publickey}
 
@@ -217,11 +227,11 @@ The rules in {{RFC9608}} for the use of this extension apply unchanged to C509 c
 
 # PEN-Scoped Identifiers {#pen-id}
 
-{{I-D.ietf-cose-cbor-encoded-cert}} defines integer identifiers for commonly used RDN attributes, attributes, extensions, extended key usages, and certificate policies. This document registers further integer identifiers in the "C509 Attributes" registry (formerly "C509 CR Attributes", see {{attrtype}}), the "C509 Extensions" registry (see {{extype}}), and the "C509 Extended Key Usages" registry (see {{EKU}}). These integer identifiers provide compact encodings.
+{{I-D.ietf-cose-cbor-encoded-cert}} defines integer identifiers for commonly used RDN attributes, attributes, extensions, extended key usages, certificate policies, and general names. This document registers further integer identifiers in the "C509 Attributes" registry (formerly "C509 CR Attributes", see {{attrtype}}), the "C509 Extensions" registry (see {{extype}}), and the "C509 Extended Key Usages" registry (see {{EKU}}). These integer identifiers provide compact encodings.
 
 An organization may also need identifiers that are meaningful only within its own ecosystem. Requiring each such identifier to be allocated from an IANA registry is unnecessary when the organization already has a globally unique namespace through a Private Enterprise Number {{IANA.PEN}}.
 
-This document therefore reserves two intervals for PEN-scoped identifiers for RDN attributes, attributes (see {{attrtype}}), extensions, extended key usages, and certificate policies. A PEN-scoped identifier is constructed from the numeric component of a PEN and an internal ID assigned by the organization to which the PEN is assigned. As specified in {{Section 3 of RFC9371}}, the numeric component ranges from 0 to 2^32 - 1. In the following, PEN denotes this numeric component.
+This document therefore reserves two intervals for PEN-scoped identifiers for RDN attributes, attributes (see {{attrtype}}), extensions, extended key usages, certificate policies, and general names (see {{generalname}}). A PEN-scoped identifier is constructed from the numeric component of a PEN and an internal ID assigned by the organization to which the PEN is assigned. As specified in {{Section 3 of RFC9371}}, the numeric component ranges from 0 to 2^32 - 1. In the following, PEN denotes this numeric component.
 
 The form of a PEN-scoped identifier is determined by the PEN and the internal ID as follows:
 
@@ -257,6 +267,8 @@ The constructions above determine the absolute value of a PEN-scoped identifier.
 
 - For RDN attributes, a PEN-scoped 'attributeType' is always positive.
 
+- For general names, a PEN-scoped 'GeneralNameType' is always positive, although the "C509 General Names" registry uses negative values for registered otherName types.
+
 - For extensions, the sign indicates criticality: critical extensions are encoded with a negative sign and non-critical extensions with a positive sign. For example, a critical extension with the PEN-scoped identifier v is encoded as -v.
 
 In registries where the sign of an identifier carries no additional information, only the positive values in the intervals above are PEN-scoped identifiers.
@@ -265,7 +277,9 @@ In registries where the sign of an identifier carries no additional information,
 
 A PEN-scoped identifier does not encode the object identifier (OID) that it stands for, and the mapping is not recorded in an IANA registry.
 
-The item that follows a PEN-scoped identifier, for example the 'extensionValue' after a PEN-scoped 'extensionID' or the 'attributeValue' after a PEN-scoped 'attributeType', is a native CBOR item. Its type and semantics are defined by the organization to which the PEN is assigned, subject to the CDDL of the containing structure. In certificates and certification requests, the value of an RDN attribute MUST be SpecialText, and the value of an extension or Attribute MUST be Defined. In certification request templates, undefined may be used where permitted by the template CDDL. That organization also defines the mapping of the identifier to an OID and the conversion between the CBOR item and the corresponding X.509 (DER) value.
+The item that follows a PEN-scoped identifier, for example the 'extensionValue' after a PEN-scoped 'extensionID' or the 'attributeValue' after a PEN-scoped 'attributeType', is a native CBOR item. Its type and semantics are defined by the organization to which the PEN is assigned, subject to the CDDL of the containing structure. In certificates and certification requests, the value of an RDN attribute MUST be SpecialText, and the value of an extension, Attribute, or general name MUST be Defined. In certification request templates, undefined may be used where permitted by the template CDDL. That organization also defines the mapping of the identifier to an OID and the conversion between the CBOR item and the corresponding X.509 (DER) value.
+
+A PEN-scoped 'GeneralNameType' corresponds to an X.509 otherName (see {{Section 4.2.1.6 of RFC5280}}). The OID it maps to is the 'type-id' of the otherName, and the 'GeneralNameValue' corresponds to its 'value'.
 
 When a signature is calculated over CBOR-encoded data containing a PEN-scoped identifier, no OID mapping or value conversion is needed to verify the signature. A relying party still needs to know the definitions of a PEN-scoped identifier to process the item it identifies.
 
@@ -647,6 +661,22 @@ IANA is requested to add the following entries to the "C509 Extended Key Usages"
 
 [[RFC Editor: please remove this paragraph before publication.]] The recommended values are: TBD10 = 19, TBD11 = 21, TBD12 = 22, TBD13 = 24, TBD14 = 25, TBD15 = 26, TBD16 = 27, TBD17 = 28, TBD18 = 29, TBD19 = 30, TBD20 = 31, TBD21 = 32, TBD22 = 33, TBD23 = 34, TBD24 = 35, TBD25 = 36, TBD26 = 37. IANA is requested to assign these values if they are available. The RFC Editor is requested to replace each TBD value in this document with the value assigned by IANA.
 
+## C509 General Names Registry {#generalname}
+
+This document updates the "C509 General Names" registry in the registry group "CBOR Encoded X.509 (C509)" defined in {{I-D.ietf-cose-cbor-encoded-cert}} as follows:
+
+- The Value field is an integer in the interval [-2^63, 2^63 - 1] instead of [-32768, 32767].
+
+- Values in the interval [32768, 65535] are reserved for Private Use, and values in the interval [65536, 2^63 - 1] are reserved for Future Use.
+
+- The registration procedures are unchanged: "IETF Review with Expert Review" for values in the interval [-24, 23], and "Expert Review" for all other values.
+
+- The intervals [2^31, 2^32 - 1] and [2^47, 2^48 - 1], which are part of the Future Use interval [65536, 2^63 - 1], are set aside for PEN-scoped identifiers as specified in {{pen-id}}. IANA is requested to add the following note to the registry:
+
+  > Values in the intervals [2^31, 2^32 - 1] and [2^47, 2^48 - 1] are PEN-scoped identifiers as specified in [[this document]]. They are not assigned by IANA.
+
+IANA is requested to update the registration information of the registry accordingly and to add [[this document]] as a reference for the registry.
+
 ## CoAP Content-Formats Registry {#content-format}
 
 IANA is requested to add an entry for `application/cose-c509-pubkey+cbor` to the "CoAP Content-Formats" registry in the registry group "Constrained RESTful Environments (CoRE) Parameters".
@@ -702,6 +732,24 @@ Author: COSE WG
 Change controller: IETF
 
 --- back
+
+# Change Log {#changelog}
+{:numbered="false"}
+
+[[RFC Editor: please remove this section before publication.]]
+
+## Changes from -00 to -01
+{:numbered="false"}
+
+- Renamed the CDDL types CRAttributes and CRAttribute to Attributes and Attribute, and the "C509 CR Attributes" registry to "C509 Attributes"; added the "Updates to C509" section and asked the RFC Editor to add "Updates: RFC XXXX".
+- Extended the value range of the "C509 General Names" registry to [-2^63, 2^63 - 1], with Private Use [32768, 65535] and Future Use [65536, 2^63 - 1].
+- Added the C509 representation of the SubjectDirectoryAttributes extension and registered the RFC 3739 subject directory attributes in the "C509 Attributes" registry.
+- Added the C509 representation of the No Revocation Available extension (RFC 9608).
+- Registered additional extended key usages, including id-kp-ipsecIKE.
+- Restructured the encoding rules of PEN-scoped identifiers (short and long form), and extended them to general name types.
+- Dropped the update to RFC 6698 and the dependency on draft-bonnell-lamps-pem-label-registry; aligned the PEM label registrations.
+- Used TBD placeholders for requested registry values, with recommended values for IANA.
+- Editorial changes and fixes from review comments.
 
 # Acknowledgments {#acknowledgments}
 {:numbered="false"}
